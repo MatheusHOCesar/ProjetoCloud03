@@ -1,0 +1,49 @@
+name: CI - Helpdesk Cloud Pipeline
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  ci-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências de teste
+        run: |
+          pip install -r backend/requirements.txt pytest requests playwright
+          playwright install chromium
+
+      - name: 1. Rodar Testes Unitários (7 testes)
+        run: pytest -v tests/unit/
+
+      - name: 2. Subir containers da aplicação para Integração e E2E
+        run: |
+          docker compose -f docker-compose.test.yml up -d --build
+          for i in {1..30}; do
+            if curl -sf http://localhost:5000/api/health; then
+              echo "Backend pronto!"
+              break
+            fi
+            sleep 2
+          done
+
+      - name: 3. Rodar Testes de Integração (3 testes)
+        run: pytest -v tests/integration/
+
+      - name: 4. Rodar Testes E2E (2 testes)
+        run: pytest -v tests/e2e/
+
+      - name: Derrubar containers
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v

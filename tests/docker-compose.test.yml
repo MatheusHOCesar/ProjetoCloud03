@@ -1,0 +1,33 @@
+services:
+  mysql-service:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: helpdesck_db
+      MYSQL_USER: user_api
+      MYSQL_PASSWORD: j1j2m3
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  backend-service:
+    build: ./backend
+    depends_on:
+      mysql-service:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql-service
+      DB_NAME: helpdesck_db
+      DB_USER: user_api
+      DB_PASSWORD: j1j2m3
+    ports:
+      - "5000:5000"
+
+  frontend-service:
+    build: ./frontend
+    depends_on:
+      - backend-service
+    ports:
+      - "8080:80"
